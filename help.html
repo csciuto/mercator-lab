@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Help · Mercator Lab</title>
+  <meta name="description" content="How to use Mercator Lab: routes, and unrolling a globe into a wall map.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <style>
+    /* Same palette as Routes. One reading column. */
+    :root {
+      --sea: #dfe8ec; --paper: #f7f9f9; --ink: #1d2a33; --muted: #5d6d77; --line: #cdd6da; --gc: #b2341f; --rh: #1f5fa8;
+      --f-display: "Spectral", Georgia, serif; --f-body: "IBM Plex Sans", system-ui, sans-serif;
+      box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @media (prefers-color-scheme: dark) { :root { --sea: #0f1c24; --paper: #121c22; --ink: #e3eaec; --muted: #8fa1aa; --line: #2c3e48; --gc: #f0775c; --rh: #6aa9f0; color-scheme: dark; } }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.6 var(--f-body); }
+    header, main, footer { max-width: 760px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+    header { padding-block: 28px 12px; display: grid; gap: 8px; border-bottom: 1px solid var(--line); }
+    header a { color: var(--rh); font-size: 13px; text-decoration: none; }
+    h1 { margin: 0; font: 700 28px/1.15 var(--f-display); text-wrap: balance; }
+    h2 { margin: 0; font: 700 21px/1.2 var(--f-display); }
+    main { padding-block: 20px 40px; display: grid; gap: 40px; }
+    section { display: grid; gap: 12px; scroll-margin-top: 16px; }
+    p, ul { margin: 0; max-width: 66ch; }
+    ul { padding-left: 20px; display: grid; gap: 4px; }
+    kbd { font: 500 12px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
+    img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--sea); }
+    .gc { color: var(--gc); font-weight: 600; } .rh { color: var(--rh); font-weight: 600; }
+    footer { padding-block: 16px 32px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+    footer a { color: inherit; }
+    a:focus-visible { outline: 2px solid var(--rh); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+<header>
+  <a href="./">← Mercator Lab</a>
+  <h1>How Mercator Lab works</h1>
+</header>
+<main>
+  <section id="steps">
+    <h2>Globe, cylinder, wall map</h2>
+    <p>A Mercator map is a globe wrapped in a cylinder, projected onto it, and unrolled. On the left, the globe sits
+      in the cylinder, touching it along the cylinder's equator, with the map projected out onto it. Heights follow
+      ln tan(45° + latitude/2), so angles stay true and areas grow toward the poles. On the right is the wall map:
+      the cylinder cut at the seam and laid flat, map north up. Turn the globe or the cylinder and the wall map
+      redraws. Scroll or pinch on the wall map to zoom in, drag to move around, and use <b>Zoom out</b> to go back.</p>
+    <img src="help-map.png" alt="The globe in its cylinder beside the wall map, with routes from Boston to Rome and London to Tokyo." width="860" height="689" loading="lazy">
+    <ul>
+      <li>Drag the globe or the cylinder to turn it; Shift-drag turns both; right-drag looks around. Scroll or
+        pinch to zoom; double-click empty space to reset the view.</li>
+      <li>The map depends only on how the globe sits inside the cylinder. <b>Normal</b> touches along the equator,
+        <b>Transverse</b> along a meridian, <b>Oblique</b> along a tilted circle. Turning both together changes
+        nothing.</li>
+      <li><b>Opacity</b> under Globe and under Cylinder sets how see-through each one is. Cylinder opacity fades the
+        filled map; the outlines and routes on the cylinder stay.</li>
+      <li><b>Tissot's indicatrix</b> (distortion circles) puts the same small circle on the globe every 30° of longitude on five
+        parallels. On the globe they are all alike. On the map they stay round but grow toward the poles: twice as
+        wide at 60°, where everything is drawn twice too big.</li>
+      <li>Zoom in and the coastlines sharpen: a finer set of shapes loads the first time you get close.</li>
+      <li>The address keeps the view: routes, how the globe and cylinder are turned, and the circles. Copy it to
+        share a map as it stands.</li>
+      <li><b>Reset</b> puts the globe, cylinder, view and opacity back to the start; routes stay.</li>
+    </ul>
+  </section>
+
+  <section id="routes">
+    <h2>Routes</h2>
+    <p>Every route is drawn two ways. The <span class="gc">great circle</span> is the shortest path; its compass
+      course keeps changing. The <span class="rh">rhumb line</span> keeps one compass course the whole way, so it's
+      straight on a Mercator map, and longer.</p>
+    <ul>
+      <li>Type a city or coordinates (<kbd>42.36, -71.06</kbd>, <kbd>42.36N 71.06W</kbd>) in <b>From</b> and
+        <b>To</b>, or click the globe or the wall map: the first click is From, the second To.</li>
+      <li>Routes are drawn on the globe, the cylinder and the wall map. The list gives both distances and how much longer the rhumb
+        line is.</li>
+      <li><b>Cylinder along this route</b> turns the cylinder so it touches the globe along that route's great
+        circle. The great circle becomes the straight center line of the map and the rhumb line curves: which one is
+        straight depends on where the cylinder touches. Normal brings the straight rhumb line back.</li>
+      <li>The address keeps your routes, so you can bookmark or share them.</li>
+    </ul>
+  </section>
+
+</main>
+<footer>
+  Questions: corey.sciuto+mercator@gmail.com · <a href="https://corey.sciu.to/projects/">More projects</a> · City search: <a href="https://www.geonames.org/">GeoNames</a>
+  (CC BY 4.0) · Map: <a href="https://www.naturalearthdata.com/">Natural Earth</a> ·
+  <a href="https://github.com/csciuto/mercator-lab/blob/main/ARCHITECTURE.md">How it's built</a> · <a href="https://github.com/csciuto/mercator-lab">Source</a> · <span class="version" title="Version">dev</span>
+</footer>
+</body>
+</html>
