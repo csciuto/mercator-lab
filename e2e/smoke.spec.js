@@ -10,6 +10,8 @@ const BOS_ROM = '#routes=-71.06,42.36,12.5,41.9';
 const tab = (page, name) => page.getByRole('tab', { name }).click();
 const idle = (page) => page.waitForFunction(() => window.__lab && window.__lab.idle());
 const counts = (page) => page.evaluate(() => window.__lab.counts());
+// where an Earth point lands on the wall map (canvas pixels)
+const onWall = (page, c) => page.evaluate((c) => window.__lab.wall()(c), c);
 // screen position of an Earth point on the globe
 const screenOf = (page, c) => page.evaluate(([lon, lat]) => {
   const S = window.__lab.S;
@@ -17,12 +19,13 @@ const screenOf = (page, c) => page.evaluate(([lon, lat]) => {
   return window.__lab.screenOf([g[1], g[2], g[0]]);
 }, c);
 
-test('opens on the globe in its cylinder @desktop', async ({ page }) => {
+test('opens on the globe in its cylinder, with the wall map beside it @desktop', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1200, height: 630 });
   await page.goto(APP + (process.env.UPDATE_PREVIEW ? BOS_ROM + ';-0.13,51.51,139.69,35.69' : ''));
   await expect(page.locator('#live canvas')).toBeVisible();
+  await expect(page.locator('#wall')).toBeVisible();
   await expect(page.locator(READY).first()).toBeVisible();
   await idle(page);
   const c = await counts(page);
@@ -54,6 +57,32 @@ test('the panel fits a 1280 × 800 screen without scrolling, with room for sever
   let shown = 0;
   for (const li of await page.locator(ROUTE).all()) { const b = await li.boundingBox(); if (b.y + b.height <= list.y + list.height + 1) shown++; }
   expect(shown).toBeGreaterThanOrEqual(4);
+});
+
+test('the wall map zooms and pans; a drag does not add a point @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(APP + BOS_ROM);
+  await idle(page);
+  const box = await page.locator('#wall').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const span = async () => { const [a, b] = [await onWall(page, [-71.06, 42.36]), await onWall(page, [12.5, 41.9])]; return b[0] - a[0]; };
+  const before = await span();
+  const boston = await onWall(page, [-71.06, 42.36]);
+  await page.mouse.move(box.x + boston[0], box.y + boston[1]);
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -200);
+  await idle(page);
+  expect(await span()).toBeGreaterThan(before * 3);
+  const still = await onWall(page, [-71.06, 42.36]);            // the point under the pointer stays put
+  expect(Math.hypot(still[0] - boston[0], still[1] - boston[1])).toBeLessThan(8);   // the mouse lands on whole pixels
+  await page.mouse.move(cx, cy); await page.mouse.down();
+  await page.mouse.move(cx - 60, cy, { steps: 5 }); await page.mouse.up();
+  await idle(page);
+  const moved = await onWall(page, [-71.06, 42.36]);
+  expect(moved[0]).toBeCloseTo(still[0] - 60, 0);
+  await expect(page.locator('#from')).toHaveValue('');           // the drag added no point
+  await page.locator('#wallReset').click(); await idle(page);
+  expect(await span()).toBeCloseTo(before, 0);
+  await expect(page.locator('#wallReset')).toBeHidden();
 });
 
 test('From shows its name right away; To makes a route with both lines and both distances', async ({ page }) => {
@@ -132,6 +161,31 @@ test('Globe and Cylinder opacity are separate; at 0 the fill goes and the outlin
   const c = await counts(page);
   expect(c.coast).toBeGreaterThan(0);                   // country outlines stay on the cylinder
   expect(c.wire).toBeGreaterThan(0);                    // and so does its wireframe
+  await expect(page.locator('#wall')).toBeVisible();   // and so does the wall map
+});
+
+test('the wall map follows the cylinder: Transverse redraws it', async ({ page }) => {
+  await page.goto(APP + BOS_ROM);
+  await idle(page);
+  const before = await onWall(page, [-71.06, 42.36]);
+  await tab(page, 'Cylinder');
+  await page.locator('#pr-trans').click(); await idle(page);
+  await expect(page.locator('#touch')).toHaveText('Transverse · touches the 0° meridian');
+  const after = await onWall(page, [-71.06, 42.36]);
+  expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeGreaterThan(20);
+  await tab(page, 'Globe');
+  await page.locator('#g0').fill('40'); await idle(page);   // turning the globe redraws it too
+  const turned = await onWall(page, [-71.06, 42.36]);
+  expect(Math.hypot(turned[0] - after[0], turned[1] - after[1])).toBeGreaterThan(20);
+});
+
+test('a click on the wall map adds a point @desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(APP);
+  await idle(page);
+  const box = await page.locator('#wall').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + 20 + (box.height - 20) / 2);   // map center: 0°, 0°
+  await expect(page.locator('#from')).toHaveValue(/0\.\d+°/);
 });
 
 test('Reset puts the globe and cylinder back and keeps routes', async ({ page }) => {
@@ -154,6 +208,9 @@ test('Cylinder along this route: the cylinder touches along the route, so its gr
   await page.goto(APP + BOS_ROM);
   await page.locator('#routes .along').first().click(); await idle(page);
   await expect(page.locator('#touch')).toHaveText('Along Boston → Rome · touches the route');
+  // on the wall map the great circle now runs along the center line
+  const [a, b] = [await onWall(page, [-71.06, 42.36]), await onWall(page, [12.5, 41.9])];
+  expect(Math.abs(a[1] - b[1])).toBeLessThan(2);
 });
 
 test('fits a phone: nothing scrolls sideways', async ({ page }) => {

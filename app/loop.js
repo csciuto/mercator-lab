@@ -14,6 +14,7 @@ function frame() {
     const r = panes.b.rect;
     renderer.setViewport(0, 0, r.w, r.h);
     renderer.render(scene, camera);
+    drawWall();
     updateReadout();
     clearTimeout(saveTimer); saveTimer = setTimeout(saveView, 300);   // once a turn or a drag has settled
   }
@@ -38,6 +39,6 @@ window.addEventListener("DOMContentLoaded", () => requestAnimationFrame(frame));
 // hooks for tests
 window.__lab = { S, M, globe: () => ({ opacity: globeMat.opacity, depthWrite: globeMat.depthWrite }),
   screenOf: p => { scene.updateMatrixWorld(); const v = new THREE.Vector3(...p).project(camera), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
-  idle: () => running === 0 && !dirty, detail: () => DETAIL.now, animateTo, panes, alongRoute,
+  idle: () => running === 0 && !dirty, detail: () => DETAIL.now, animateTo, panes, alongRoute, wall: () => wmProj, wallZoom: () => ({ ...wz }),
   map: () => ({ visible: mapMesh.visible, opacity: mapMat.opacity }),
   counts: () => Object.assign(Object.fromEntries(Object.entries(L).map(([k, o]) => [k, o.geometry.drawRange.count])), { routes: routeGroup.children.length }) };
