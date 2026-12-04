@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Mercator Lab</title>
+  <meta name="description" content="A globe inside a Mercator cylinder beside the wall map it makes, with great-circle and rhumb-line routes between cities.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://corey.sciu.to/mercator-lab/">
+  <meta property="og:title" content="Mercator Lab">
+  <meta property="og:description" content="A globe inside a Mercator cylinder beside the wall map it makes, with great-circle and rhumb-line routes between cities.">
+  <meta property="og:image" content="https://corey.sciu.to/mercator-lab/preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Base reset */
+:root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+[hidden] { display: none !important; }
+
+/* Layout: one dark drafting-room screen. Globe in its cylinder (3D) and the wall map it makes side by side; routes and controls on the right.
+   Color is meaning: amber = Earth's own grid, cyan = the cylinder's grid, coral = the projected coastline. */
+:root {
+  color-scheme: dark;
+  --bg: #0c1317;
+  --panel: #111b20;
+  --panel-2: #16232a;
+  --line: #24363f;
+  --ink: #e1e9ec;
+  --muted: #8a9ca4;
+  --earth: #f0b440;
+  --cyl: #4fd3c4;
+  --seam: #e86fb0;
+  --b: #ff7a59;
+  --a: #9aa6ee;
+  --land: #d9cfb4;
+  --gcl: #ff4766;
+  --rhl: #8fdc6e;
+  --f-display: "Spectral", Georgia, serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 13px; overflow: hidden; }
+#app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+
+.bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.bar h1 { margin: 0 8px 0 0; font: 700 18px/1 var(--f-display); letter-spacing: .01em; }
+.grp { display: flex; align-items: center; gap: 6px; }
+.lbl { font: 600 10.5px var(--f-body); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.seg button { font: 500 12.5px var(--f-body); padding: 6px 10px; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.btn { font: 500 12.5px var(--f-body); padding: 6px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-2); color: var(--ink); cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.on { border-color: var(--b); color: var(--b); }
+.btn.a { border-color: var(--a); color: var(--a); }
+.btn.cyl { border-color: var(--cyl); color: var(--cyl); }
+.spacer { flex: 1; }
+a.btn { text-decoration: none; }
+.search { position: relative; min-width: 0; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.results { min-width: 220px; }
+#to-results { left: auto; right: 0; }
+#from, #to, .txt { width: 100%; box-sizing: border-box; font: 13px var(--f-body); padding: 7px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-2); color: var(--ink); }
+.results { position: absolute; z-index: 3; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 6px 18px rgba(0,0,0,.4); max-height: 260px; overflow-y: auto; }
+
+.results li { padding: 5px 7px; border-radius: 3px; cursor: pointer; font-size: 12.5px; display: flex; justify-content: space-between; gap: 10px; }
+
+.results li .w { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+
+.results li[aria-selected="true"], 
+.results li:hover { background: var(--line); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--cyl); outline-offset: 2px; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
+#bench { position: relative; min-width: 0; min-height: 0; }
+#bench { display: grid; grid-template-columns: 1fr; }
+#live { position: relative; min-width: 0; min-height: 0; }
+#routes .along { margin-top: 4px; font: 500 11.5px var(--f-body); color: var(--cyl); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 2px 7px; cursor: pointer; }
+#routes .along:hover { border-color: var(--cyl); }
+#live canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.overlay { position: absolute; left: 16px; top: 14px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; max-width: calc(100% - 32px); }
+.overlay > * { pointer-events: auto; }
+.hint { color: var(--muted); font-size: 12px; line-height: 1.45; max-width: 46ch; }
+.legend { position: absolute; left: 16px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); pointer-events: none; max-width: calc(100% - 32px); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 16px; height: 0; border-top: 2px solid; }
+.sw.earth { border-color: var(--earth); } .sw.cyl { border-color: var(--cyl); } .sw.seam { border-color: var(--seam); border-top-style: dashed; }
+.sw.b { border-color: var(--b); } .sw.a { border-color: var(--a); }
+.sw.gcl { border-color: var(--gcl); } .sw.rhl { border-color: var(--rhl); }
+.inl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.inl input[type=range] { width: 96px; accent-color: var(--land); }
+.inl output { font: 12px var(--f-data); color: var(--ink); min-width: 4ch; }
+kbd { font: 500 11px var(--f-data); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--ink); }
+#routes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+#routes li { display: grid; grid-template-columns: 4px 1fr auto; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+#routeSec { flex: 1; min-height: 0; }
+#routes { flex: 1; min-height: 0; overflow-y: auto; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 6px 9px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: 600 10.5px var(--f-body); letter-spacing: .09em; text-transform: uppercase; cursor: pointer; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.tabs .dot { width: 8px; height: 8px; border-radius: 50%; }
+[hidden] { display: none !important; }
+#routes .mbar { border-radius: 2px; background: linear-gradient(var(--gcl) 50%, var(--rhl) 50%); }
+#routes li.empty { display: block; border: 0; color: var(--muted); }
+#routes .meta { min-width: 0; font: 12px/1.5 var(--f-data); font-variant-numeric: tabular-nums; }
+#routes .meta b { font-family: var(--f-body); font-weight: 600; }
+#routes .g { color: var(--gcl); } #routes .r { color: var(--rhl); } #routes .x2 { color: var(--muted); }
+#routes .x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 16px; padding: 0 4px; align-self: start; }
+#routes .x:hover { color: var(--b); }
+.note { margin: 0; color: var(--muted); font-size: 12px; }
+.seg .sw { display: inline-block; margin-right: 6px; vertical-align: middle; }
+
+#side { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; }
+
+.sec { padding: 11px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 7px; }
+.sec h2 { margin: 0; font: 600 10.5px var(--f-body); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.sec h2 .dot { width: 8px; height: 8px; border-radius: 50%; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.slider { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.slider input[type=range] { width: 100%; accent-color: var(--ink); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.check input { accent-color: var(--a); margin: 0; }
+.sw.circ { width: 12px; height: 12px; border: 2px solid var(--a); border-radius: 50%; background: color-mix(in srgb, var(--a) 28%, transparent); }
+.slider output { font: 12px var(--f-data); color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+#globeSec input[type=range] { accent-color: var(--earth); }
+#cylSec input[type=range] { accent-color: var(--cyl); }
+.field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; }
+.field input, .field select { font: 13px var(--f-body); padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel-2); color: var(--ink); }
+.chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink); }
+.prose { margin: 0; color: var(--muted); line-height: 1.5; font-size: 12.5px; max-width: 60ch; }
+.prose b { color: var(--ink); font-weight: 600; }
+.prose a { color: var(--ink); }
+.foot { margin-top: auto; border-bottom: 0; }
+
+@media (max-width: 900px) {
+  body { overflow: auto; }
+  #app { height: auto; min-height: 100%; }
+  main { grid-template-columns: 1fr; }
+  #bench { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 92vh; min-height: 560px; }
+    #side { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+    }
+@media (max-width: 520px) {
+  .bar { padding: 10px 16px; }
+  .bar h1 { width: 100%; }
+  .legend { display: none; }
+  .overlay .lbl, .overlay .hint { display: none; }
+  .overlay .grp { flex-wrap: wrap; }
+  .overlay .seg button, .overlay .btn { padding: 6px 8px; font-size: 12px; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <h1>Mercator Lab</h1>
+    <span class="spacer"></span>
+    <button class="btn" id="reset" title="Globe, cylinder and view back to the start; routes stay">Reset</button>
+    <a class="btn" id="help" href="help.html">Help</a>
+  </header>
+
+  <main>
+    <section id="bench" aria-label="Globe in its cylinder">
+      <div id="live">
+      <div class="overlay" id="overlay">
+        <div class="hint" id="dragHint"></div>
+      </div>
+      <div class="legend">
+        <span><i class="sw earth"></i>Earth's grid</span>
+        <span><i class="sw cyl"></i>Cylinder</span>
+        <span><i class="sw seam"></i>Seam</span>
+        <span><i class="sw gcl"></i>Great circle</span>
+        <span><i class="sw rhl"></i>Rhumb line</span>
+      </div>
+      </div>
+    </section>
+
+    <aside id="side">
+      <div class="tabs" role="tablist" aria-label="Panel">
+        <button role="tab" id="tab-routes" aria-controls="routeSec" aria-selected="true"><span class="dot" style="background:var(--gcl)"></span>Routes</button>
+        <button role="tab" id="tab-globe" aria-controls="globeSec" aria-selected="false" tabindex="-1"><span class="dot" style="background:var(--earth)"></span>Globe</button>
+        <button role="tab" id="tab-cyl" aria-controls="cylSec" aria-selected="false" tabindex="-1"><span class="dot" style="background:var(--cyl)"></span>Cylinder</button>
+      </div>
+      <div class="sec" id="routeSec" role="tabpanel" aria-labelledby="tab-routes">
+        <div class="pair">
+        <div class="search">
+          <input id="from" type="search" placeholder="From: city, lat lon" autocomplete="off" spellcheck="false" aria-label="From" aria-controls="from-results" aria-autocomplete="list">
+          <ul id="from-results" class="results" role="listbox" aria-label="Matches" hidden></ul>
+        </div>
+        <div class="search">
+          <input id="to" type="search" placeholder="To: city, lat lon" autocomplete="off" spellcheck="false" aria-label="To" aria-controls="to-results" aria-autocomplete="list">
+          <ul id="to-results" class="results" role="listbox" aria-label="Matches" hidden></ul>
+        </div>
+        </div>
+        <ul id="routes"></ul>
+        <div class="row"><button class="btn" id="clearRoutes">Clear routes</button></div>
+      </div>
+
+      <div class="sec" id="globeSec" role="tabpanel" aria-labelledby="tab-globe" hidden>
+        <div class="slider"><label for="g0">Spin</label><input type="range" id="g0" min="-180" max="180" step="0.5" value="0"><output id="g0o">0°</output></div>
+        <div class="slider"><label for="g1">Tilt</label><input type="range" id="g1" min="-90" max="90" step="0.5" value="0"><output id="g1o">0°</output></div>
+        <div class="slider"><label for="g2">Roll</label><input type="range" id="g2" min="-180" max="180" step="0.5" value="0"><output id="g2o">0°</output></div>
+        <div class="slider"><label for="opacity">Opacity</label><input type="range" id="opacity" min="0" max="100" step="1" value="55"><output id="opo">55%</output></div>
+        <label class="check" title="Equal circles on the globe; see how the map stretches them"><input type="checkbox" id="circles"> Tissot's indicatrix <span class="sw circ" aria-hidden="true"></span></label>
+      </div>
+
+      <div class="sec" id="cylSec" role="tabpanel" aria-labelledby="tab-cyl" hidden>
+        <span class="seg" role="group" aria-label="Cylinder presets">
+          <button id="pr-normal">Normal</button>
+          <button id="pr-trans">Transverse</button>
+          <button id="pr-obl">Oblique 45°</button>
+        </span>
+        <div class="slider"><label for="c0">Spin</label><input type="range" id="c0" min="-180" max="180" step="0.5" value="0"><output id="c0o">0°</output></div>
+        <div class="slider"><label for="c1">Tilt</label><input type="range" id="c1" min="-90" max="90" step="0.5" value="0"><output id="c1o">0°</output></div>
+        <div class="slider"><label for="c2">Roll</label><input type="range" id="c2" min="-180" max="180" step="0.5" value="0"><output id="c2o">0°</output></div>
+        <div class="slider"><label for="cylOpacity">Opacity</label><input type="range" id="cylOpacity" min="0" max="100" step="1" value="85"><output id="cylo">85%</output></div>
+        <p class="note" id="touch">Touches along the equator</p>
+      </div>
+
+      <footer class="sec foot">
+        <p class="prose"><a href="help.html">Help</a> · Questions: corey.sciuto+mercator@gmail.com · <a href="https://corey.sciu.to/projects/">More projects</a> · <span class="version" title="Version">dev</span></p>
+      </footer>
+    </aside>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="geo.js"></script>
+<script src="sphere.js"></script>
+<script src="world.js"></script>
+<script src="cities.js"></script>
+<script src="places.js"></script>
+<script src="lines.js"></script>
+<!-- three.js ships as an ES module only. This loads it and hands it to app/*.js as THREE; deferred scripts run in
+     order after it, so app/*.js and search.js see it exactly as they saw the old script-tag build. -->
+<script type="module">
+  import * as THREE from "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.185.1/three.module.min.js";
+  window.THREE = THREE;
+</script>
+<!-- The app: classic scripts sharing one global scope, in this order (each may use what the ones before it define). -->
+<script defer src="app/setup.js"></script>
+<script defer src="app/scene.js"></script>
+<script defer src="app/layers.js"></script>
+<script defer src="app/projection.js"></script>
+<script defer src="app/routes.js"></script>
+<script defer src="app/motion.js"></script>
+<script defer src="app/input.js"></script>
+<script defer src="app/loop.js"></script>
+<script defer src="search.js"></script>
+</body>
+</html>
